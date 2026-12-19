@@ -1,4 +1,6 @@
 #version 120
+//#define FULLBRIGHT
+#define FULLBRIGHT_LEVEL 0.9 // [0.6 0.75 0.9 1.0]
 // The End: cool violet ambient with a faint light from above, so the island has form.
 uniform sampler2D texture;
 uniform mat4 gbufferModelViewInverse;
@@ -26,6 +28,10 @@ void main() {
     light += vec3(0.55, 0.50, 0.75) * ndl * 0.55;                // soft key light
     light += vec3(1.0, 0.75, 0.45) * pow(lm.x, 2.2) * 1.5;
     light += 0.08;
+
+#ifdef FULLBRIGHT
+    light = max(light, vec3(FULLBRIGHT_LEVEL));
+#endif
 
     vec3 col = albedo * light;
     if (emissive > 0.5) col = max(col, albedo * 1.6);

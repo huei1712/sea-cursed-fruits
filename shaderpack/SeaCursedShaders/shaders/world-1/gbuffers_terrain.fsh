@@ -1,4 +1,6 @@
 #version 120
+//#define FULLBRIGHT
+#define FULLBRIGHT_LEVEL 0.9 // [0.6 0.75 0.9 1.0]
 // Nether: no sun, so light the world with warm, soft ambient glow + strong torch/lava light.
 uniform sampler2D texture;
 uniform mat4 gbufferModelViewInverse;
@@ -24,6 +26,10 @@ void main() {
     vec3 light = vec3(0.66, 0.46, 0.40) * shade;                 // warm infernal ambient
     light += vec3(1.0, 0.58, 0.28) * pow(lm.x, 2.2) * 1.7;       // torches, lava, glowstone
     light += 0.10;
+
+#ifdef FULLBRIGHT
+    light = max(light, vec3(FULLBRIGHT_LEVEL));
+#endif
 
     vec3 col = albedo * light;
     if (emissive > 0.5) {

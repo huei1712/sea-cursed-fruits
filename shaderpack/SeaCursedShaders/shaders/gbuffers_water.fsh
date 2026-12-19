@@ -1,4 +1,6 @@
 #version 120
+//#define FULLBRIGHT
+#define FULLBRIGHT_LEVEL 0.9 // [0.6 0.75 0.9 1.0]
 // Water: layered wave normals (peaky crests, domain warping, distance fade), fresnel reflection,
 // depth-based absorption, shoreline foam and sun glitter.
 uniform sampler2D texture;
@@ -76,7 +78,11 @@ void main() {
     }
 
     if (isWater < 0.5) {   // ice, glass, other translucent blocks
-        tex.rgb *= texture2D(lightmap, lmcoord).rgb;
+        vec3 lmc = texture2D(lightmap, lmcoord).rgb;
+#ifdef FULLBRIGHT
+        lmc = max(lmc, vec3(FULLBRIGHT_LEVEL));
+#endif
+        tex.rgb *= lmc;
         /* DRAWBUFFERS:0 */
         gl_FragData[0] = tex;
         return;
@@ -119,6 +125,9 @@ void main() {
     vec3 deep = vec3(0.01, 0.10, 0.20);
     vec3 body = mix(shallow, deep, deepF);
     float dayLight = mix(0.16, 1.0, sunUp) * (0.3 + 0.7 * lm.y) + lm.x * 0.3;
+#ifdef FULLBRIGHT
+    dayLight = max(dayLight, FULLBRIGHT_LEVEL);
+#endif
     body *= dayLight;
     float absorb = clamp(1.0 - exp(-thick * 0.55), 0.18, 1.0);
 

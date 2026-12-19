@@ -1,4 +1,6 @@
 #version 120
+//#define FULLBRIGHT
+#define FULLBRIGHT_LEVEL 0.9 // [0.6 0.75 0.9 1.0]
 // Sun / moon light with soft shadows, sky ambient, warm torch light, distance fog.
 const int shadowMapResolution = 2048;
 const float shadowDistance = 112.0;
@@ -65,6 +67,10 @@ void main() {
     light += lightCol * ndl * shadow * smoothstep(0.35, 0.9, lm.y);
     light += vec3(1.0, 0.62, 0.32) * pow(lm.x, 3.0) * 1.5;   // torches, lava
     light += 0.03;
+
+#ifdef FULLBRIGHT
+    light = max(light, vec3(FULLBRIGHT_LEVEL));
+#endif
 
     vec3 col = albedo * light;
 

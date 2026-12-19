@@ -15,3 +15,6 @@ Needs shadows enabled in the shader options; if it is slow, lower the render dis
 `previews/` holds mock renders made with `preview-harness.html` (same maths as the shaders, not in-game screenshots).
 
 `screenshots/` are real in-game captures (Minecraft 1.20.1 + Oculus/Embeddium, software OpenGL). Known issue: the End island is still dark (see end-still-dark.png), the Nether/End override is under investigation.
+
+## Fullbright
+Shader options > FULLBRIGHT (and FULLBRIGHT_LEVEL) keeps everything at least that bright, also at night and in caves, including mobs and your hand. `releases/SeaCursedShaders-Fullbright.zip` has it switched on by default.
