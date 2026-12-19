@@ -1,5 +1,5 @@
 #version 120
-// Water surface: gentle swell, wave normals are computed per pixel.
+// Water surface: broad swell only. Fine ripples are done per pixel in the fragment shader.
 #define SEA_WAVES
 attribute vec4 mc_Entity;
 uniform mat4 gbufferModelView;
@@ -21,9 +21,9 @@ void main() {
     if (isWater > 0.5) {
         float t = frameTimeCounter;
         vec2 p = world.xz;
-        float h = 0.5 * sin(dot(p, vec2(0.8, 0.6)) * 1.1 + t * 1.3)
-                + 0.3 * sin(dot(p, vec2(-0.6, 0.8)) * 1.9 + t * 1.7);
-        world.y += h * 0.05 - 0.05;
+        float h = exp(sin(dot(p, vec2(0.8, 0.6)) * 0.6 + t * 0.9) - 1.0)
+                + 0.6 * exp(sin(dot(p, vec2(-0.5, 0.87)) * 0.95 + t * 1.15) - 1.0);
+        world.y += h * 0.07 - 0.09;
     }
 #endif
     worldPos = world.xyz;

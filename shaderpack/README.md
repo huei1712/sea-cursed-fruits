@@ -1,7 +1,8 @@
 # Sea-Cursed Shaders
 GLSL 120 shader pack for Iris / OptiFine (Minecraft 1.20.1).
 - Sun and moon light with soft shadow maps, sky ambient light, warm torch light
-- Water with animated wave normals, fresnel sky reflection, sun glitter and a teal body colour
+- Water with layered wave normals (sharp crests, domain warping), fresnel sky reflection, depth-based colour, shoreline foam and sun glitter
+- Volumetric light shafts through leaves (ray marched through the shadow map; strength and steps in the shader options)
 - Swaying grass, flowers and leaves (shadows follow the motion)
 - Distance fog, underwater fog, gentle tone mapping, saturation/contrast/vignette options
 
