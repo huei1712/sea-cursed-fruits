@@ -32,7 +32,7 @@ void main() {
             flick = 1.0 + 0.22 * sin(frameTimeCounter * 1.6 + wpos.x * 1.7 + wpos.z * 1.3) * sin(frameTimeCounter * 1.1 + wpos.z * 2.1 - wpos.x * 0.9);
         col = max(col, albedo * 1.6 * flick);
     }
-    col = mix(col, fogColor, smoothstep(far * 0.2, far * 0.95, viewDist));
+    col = mix(col, fogColor * 1.8, smoothstep(far * 0.4, far, viewDist));
 
     /* DRAWBUFFERS:0 */
     gl_FragData[0] = vec4(col, tex.a);
