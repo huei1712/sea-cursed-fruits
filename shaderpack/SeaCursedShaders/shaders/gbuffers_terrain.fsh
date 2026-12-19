@@ -19,6 +19,9 @@ varying vec4 glcolor;
 varying vec3 normal;
 varying vec3 shadowPos;
 varying float viewDist;
+varying float emissive;
+varying vec3 wpos;
+uniform float frameTimeCounter;
 
 float shadowAt(vec3 clip, float ndl) {
     float f = length(clip.xy) * 0.85 + 0.15;
@@ -64,6 +67,16 @@ void main() {
     light += 0.03;
 
     vec3 col = albedo * light;
+
+    // glowing blocks ignore lighting; lava flickers slowly
+    if (emissive > 0.5) {
+        float flick = 1.0;
+        if (emissive > 1.5) {
+            float t = frameTimeCounter;
+            flick = 1.0 + 0.22 * sin(t * 1.6 + wpos.x * 1.7 + wpos.z * 1.3) * sin(t * 1.1 + wpos.z * 2.1 - wpos.x * 0.9);
+        }
+        col = max(col, albedo * 1.55 * flick);
+    }
 
     float fogF = smoothstep(far * 0.55, far, viewDist);
     col = mix(col, fogColor, fogF);

@@ -22,6 +22,7 @@ varying vec2 texcoord;
 varying vec2 lmcoord;
 varying vec4 glcolor;
 varying float isWater;
+varying float isPortal;
 varying vec3 worldPos;
 varying float viewDist;
 
@@ -54,6 +55,25 @@ vec2 waveSlope(vec2 p, float t, float dist) {
 void main() {
     vec4 tex = texture2D(texture, texcoord) * glcolor;
     vec2 lm = clamp((lmcoord - 0.0313) / 0.9375, 0.0, 1.0);
+
+    if (isPortal > 0.5) {  // portal: swirling, glowing energy
+        float t = frameTimeCounter;
+        vec2 c = vec2(worldPos.x + worldPos.z, worldPos.y) * 1.6;
+        vec2 w = c;
+        w += 0.35 * vec2(sin(c.y * 2.3 + t * 0.9), cos(c.x * 2.1 - t * 0.8));
+        float a = sin(w.x * 3.1 + t * 1.2) + sin(w.y * 3.7 - t * 1.5 + sin(w.x * 1.7));
+        float b = sin((w.x + w.y) * 2.3 + t * 0.7) * 0.5;
+        float glow = clamp(0.5 + 0.25 * a + 0.2 * b, 0.0, 1.0);
+        vec3 pc = mix(vec3(0.22, 0.04, 0.50), vec3(0.85, 0.42, 1.0), glow);
+        // sparks ride the swirl (warped coords) so they never form a grid, and only appear in bright streaks
+        float sparkle = pow(max(sin(w.x * 9.3 + t * 2.7) * sin(w.y * 7.1 - t * 2.1 + w.x * 2.0), 0.0), 18.0);
+        sparkle *= smoothstep(0.55, 0.85, glow) * (0.5 + 0.5 * sin(c.x * 1.7 - c.y * 2.3 + t * 0.6));
+        pc += vec3(1.0, 0.8, 1.0) * sparkle * 2.5;
+        pc *= 1.0 + 0.2 * sin(t * 2.0);   // slow pulse
+        /* DRAWBUFFERS:0 */
+        gl_FragData[0] = vec4(pc, 0.8);
+        return;
+    }
 
     if (isWater < 0.5) {   // ice, glass, other translucent blocks
         tex.rgb *= texture2D(lightmap, lmcoord).rgb;

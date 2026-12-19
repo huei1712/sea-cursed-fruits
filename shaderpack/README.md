@@ -8,3 +8,8 @@ GLSL 120 shader pack for Iris / OptiFine (Minecraft 1.20.1).
 
 Install: put `releases/SeaCursedShaders.zip` in `.minecraft/shaderpacks`, then pick it in Video Settings > Shader Packs.
 Needs shadows enabled in the shader options; if it is slow, lower the render distance.
+
+- Nether and End have their own lighting (warm infernal glow / violet ambient), no longer dark
+- Nether portal swirl, glowing blocks (glowstone, lanterns, magma, froglights...) and flickering lava
+
+`previews/` holds mock renders made with `preview-harness.html` (same maths as the shaders, not in-game screenshots).

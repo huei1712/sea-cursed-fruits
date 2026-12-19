@@ -10,6 +10,7 @@ varying vec2 texcoord;
 varying vec2 lmcoord;
 varying vec4 glcolor;
 varying float isWater;
+varying float isPortal;
 varying vec3 worldPos;
 varying float viewDist;
 
@@ -17,6 +18,7 @@ void main() {
     vec4 world = gbufferModelViewInverse * (gl_ModelViewMatrix * gl_Vertex);
     world.xyz += cameraPosition;
     isWater = (mc_Entity.x > 10007.5 && mc_Entity.x < 10008.5) ? 1.0 : 0.0;
+    isPortal = (mc_Entity.x > 10089.5 && mc_Entity.x < 10090.5) ? 1.0 : 0.0;
 #ifdef SEA_WAVES
     if (isWater > 0.5) {
         float t = frameTimeCounter;

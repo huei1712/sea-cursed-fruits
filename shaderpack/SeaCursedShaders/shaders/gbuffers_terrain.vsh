@@ -15,6 +15,8 @@ varying vec4 glcolor;
 varying vec3 normal;     // view space
 varying vec3 shadowPos;  // shadow clip space (undistorted)
 varying float viewDist;
+varying float emissive;   // 1 = glowing block, 2 = lava
+varying vec3 wpos;        // absolute world position
 
 void main() {
     vec4 world = gbufferModelViewInverse * (gl_ModelViewMatrix * gl_Vertex);
@@ -31,6 +33,8 @@ void main() {
         world.y += sin(t * 2.1 + world.x + world.z) * 0.015 * weight;
     }
 #endif
+    wpos = world.xyz;
+    emissive = (id > 10099.5 && id < 10100.5) ? 1.0 : ((id > 10100.5 && id < 10101.5) ? 2.0 : 0.0);
     world.xyz -= cameraPosition;
 
     vec4 vpos = gbufferModelView * world;

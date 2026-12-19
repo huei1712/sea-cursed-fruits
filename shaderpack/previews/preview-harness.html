@@ -1,0 +1,155 @@
+<!DOCTYPE html><html><body style="margin:0;background:#000"><canvas id="c" width="960" height="540"></canvas>
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 res; uniform float T; uniform int mode;
+
+// ---------- shared helpers
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*noise(p);p*=2.03;a*=.5;}return s;}
+
+// ---------- water (same maths as gbuffers_water.fsh)
+vec2 waveSlope(vec2 p,float t,float dist){
+ vec2 slope=vec2(0.);float freq=.9,amp=1.;vec2 q=p;
+ for(int i=0;i<10;i++){
+  float a=float(i)*2.39996;vec2 d=vec2(cos(a),sin(a));
+  float ph=dot(q,d)*freq+t*sqrt(freq)*1.1;
+  float e=exp(sin(ph)-1.);float dh=cos(ph)*e;
+  float fade=clamp(1.-dist*freq/170.,0.,1.);
+  slope+=d*dh*freq*amp*fade; q+=d*dh*amp*.22; freq*=1.3; amp*=.76;}
+ return slope;}
+
+float seabed(vec2 p){ // shore on the +x side
+ return -4.0 + 4.6*smoothstep(8.0,26.0,p.x+3.0*sin(p.y*.15)) + .25*noise(p*.4);}
+
+vec3 skyCol(vec3 d,vec3 L){
+ vec3 horizon=vec3(.74,.84,.96)*.99, zen=vec3(.32,.52,.9);
+ vec3 s=mix(horizon,zen,pow(clamp(d.y,0.,1.),.5));
+ float sd=max(dot(d,L),0.);
+ s+=vec3(1.,.85,.6)*(pow(sd,600.)*6.+pow(sd,12.)*.25);
+ return s;}
+
+vec3 renderOcean(vec2 uv){
+ vec3 ro=vec3(0.,3.2,0.); vec3 rd=normalize(vec3(uv.x,uv.y-0.18,-1.2));
+ // look toward -z with slight yaw so shore is at right
+ vec3 L=normalize(vec3(-.25,.42,-.85));
+ if(rd.y>=-0.002) return skyCol(rd,L);
+ float tt=-ro.y/rd.y; vec3 P=ro+rd*tt; float dist=tt;
+ vec2 g=waveSlope(P.xz,T,dist)*.085; vec3 n=normalize(vec3(-g.x,1.,-g.y));
+ float cosT=clamp(dot(-rd,n),0.,1.); float fres=.02+.98*pow(1.-cosT,5.);
+ vec3 r=reflect(rd,n); r.y=abs(r.y);
+ vec3 sky=skyCol(r,L)*1.0;
+ float sd=max(dot(r,L),0.);
+ vec3 spec=vec3(1.45,1.2,.9)*(pow(sd,1200.)*14.+pow(sd,220.)*1.6+pow(sd,10.)*.12);
+ float floorY=seabed(P.xz); float thick=max(0.-floorY,0.)/max(-rd.y,.05); thick=min(thick,60.);
+ float deepF=1.-exp(-thick*.22);
+ vec3 shallow=mix(vec3(.3,.45,.7)*.5,vec3(.10,.52,.55),.7); vec3 deep=vec3(.01,.10,.20);
+ vec3 body=mix(shallow,deep,deepF);
+ float absorb=clamp(1.-exp(-thick*.55),.18,1.);
+ // floor seen through the water
+ vec3 sand=mix(vec3(.80,.72,.5),vec3(.45,.4,.35),clamp(-floorY/4.,0.,1.));
+ vec3 floorSeen=sand*exp(-thick*vec3(.45,.18,.12))*.9;
+ float f=clamp(fres*1.15,0.,1.);
+ vec3 col=mix(body,sky,f)+spec;
+ float alpha=mix(absorb,1.,f);
+ float edge=1.-smoothstep(0.,.55,thick);
+ float n1=sin(P.x*3.7+T*.9+sin(P.z*2.3))*sin(P.z*4.3-T*.7+sin(P.x*1.9));
+ float foam=edge*smoothstep(-.1,.5,n1)*step(.02,thick);
+ col=mix(col,vec3(.93,.97,1.)*.95,foam*.85); alpha=max(alpha,foam*.9);
+ vec3 outc=mix(floorSeen,col,alpha);
+ // beach above water on the right
+ if(floorY>0.){ float tb=(floorY-ro.y)/rd.y; }
+ outc=mix(outc,vec3(.62,.72,.84),smoothstep(60.,220.,dist)*.6);
+ return outc;}
+
+// ---------- Nether / End terrain
+float H(vec2 p){return 4.2*fbm(p*.09)+0.7*fbm(p*.45)-3.0;}
+vec3 renderTerrain(vec2 uv,int dim){
+ vec3 ro=vec3(0.,5.2,0.),rd=normalize(vec3(uv.x,uv.y-.2,-1.15));
+ float t=.5,hit=-1.;
+ for(int i=0;i<140;i++){vec3 p=ro+rd*t;float h=p.y-H(p.xz-vec2(0.,T*0.));
+  if(h<.01*t){hit=t;break;} t+=max(h*.45,.04); if(t>150.)break;}
+ vec3 fog=dim==0?vec3(.20,.035,.03):vec3(.075,.045,.13);
+ if(hit<0.){ vec3 sk=fog*(dim==0?1.:1.0); if(dim==1){sk+=vec3(.2,.12,.35)*pow(noise(rd.xz*30.)*noise(rd.xz*11.),3.)*3.;} return sk; }
+ vec3 p=ro+rd*hit; vec2 e=vec2(.05,0.);
+ vec3 N=normalize(vec3(H(p.xz-e.xy)-H(p.xz+e.xy),.1,H(p.xz-e.yx)-H(p.xz+e.yx)));
+ float lm=0.; vec3 albedo; vec3 light; vec3 col;
+ float lavaY=-0.55;
+ if(dim==0){
+  albedo=mix(vec3(.40,.13,.12),vec3(.55,.22,.18),noise(p.xz*3.))*(.8+.2*noise(p.xz*9.));
+  float lava=smoothstep(.35,.0,p.y-lavaY);          // low ground glows like lava pools
+  lm=lava*.9;
+  vec3 wn=N; float shade=.80+.20*wn.y-.06*abs(wn.x)+.03*wn.z;
+  light=vec3(.66,.46,.40)*shade+vec3(1.,.58,.28)*pow(lm,2.2)*1.7+.10;
+  col=albedo*light;
+  float fl=1.+.22*sin(T*1.6+p.x*1.7+p.z*1.3)*sin(T*1.1+p.z*2.1-p.x*.9);
+  if(p.y<lavaY+.08){ col=max(col,vec3(1.,.42,.1)*1.55*fl); }
+  col=mix(col,fog,smoothstep(150.*.2,150.*.95,hit));
+ }else{
+  albedo=mix(vec3(.82,.80,.55),vec3(.92,.9,.66),noise(p.xz*3.))*(.85+.15*noise(p.xz*9.));
+  vec3 Ld=normalize(vec3(.35,.85,.25)); float ndl=max(dot(N,Ld),0.);
+  light=vec3(.46,.42,.62)*(.78+.22*N.y)+vec3(.55,.50,.75)*ndl*.55+.08;
+  col=albedo*light;
+  col=mix(col,fog,smoothstep(150.*.45,150.,hit));
+ }
+ return col;}
+
+// ---------- portal (same maths as the portal branch of gbuffers_water.fsh)
+vec3 portalFx(vec3 wp,float t){
+ vec2 c=vec2(wp.x+wp.z,wp.y)*1.6; vec2 w=c;
+ w+=.35*vec2(sin(c.y*2.3+t*.9),cos(c.x*2.1-t*.8));
+ float a=sin(w.x*3.1+t*1.2)+sin(w.y*3.7-t*1.5+sin(w.x*1.7));
+ float b=sin((w.x+w.y)*2.3+t*.7)*.5;
+ float glow=clamp(.5+.25*a+.2*b,0.,1.);
+ vec3 pc=mix(vec3(.22,.04,.50),vec3(.85,.42,1.),glow);
+ float sp=pow(max(sin(w.x*9.3+t*2.7)*sin(w.y*7.1-t*2.1+w.x*2.),0.),18.);
+ sp*=smoothstep(.55,.85,glow)*(.5+.5*sin(c.x*1.7-c.y*2.3+t*.6));
+ pc+=vec3(1.,.8,1.)*sp*2.5;
+ pc*=1.+.2*sin(t*2.);
+ return pc;}
+
+vec3 renderPortal(vec2 uv){
+ // dark frame with portal inside, in front of a dim cave wall
+ vec2 p=uv*vec2(res.x/res.y,1.)*2.2;
+ vec3 wall=vec3(.12,.04,.04)*(.6+.8*fbm(p*5.));
+ vec3 col=wall;
+ float inx=step(abs(p.x),.75), iny=step(abs(p.y+.0),1.0);
+ float frame=step(abs(p.x),1.05)*step(abs(p.y),1.3);
+ vec3 obs=vec3(.07,.03,.12)*(.6+.8*noise(p*14.));
+ col=mix(col,obs,frame);
+ float inside=step(abs(p.x),.75)*step(abs(p.y),1.05);
+ vec3 wp=vec3(p.x,p.y+1.2,0.);
+ vec3 pc=portalFx(wp,T);
+ col=mix(col,pc,inside*.9);
+ // glow spill onto the wall
+ float d=max(abs(p.x)-.75,abs(p.y)-1.05);
+ col+=vec3(.5,.18,.8)*exp(-max(d,0.)*3.)*.35*(1.-inside);
+ return col;}
+
+void main(){
+ vec2 uv=(gl_FragCoord.xy-.5*res)/res.y;
+ vec3 c;
+ if(mode==0) c=renderOcean(uv);
+ else if(mode==1) c=renderTerrain(uv,0);
+ else if(mode==2) c=renderTerrain(uv,1);
+ else c=renderPortal(uv);
+ // final.fsh grade
+ c=c*(1.+c/9.)/(1.+c*.12); c=(c-.5)*1.04+.5;
+ float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,1.1);
+ vec2 q=gl_FragCoord.xy/res-.5; c*=mix(.75,1.,smoothstep(.9,.25,length(q*vec2(1.,.9))));
+ gl_FragColor=vec4(clamp(c,0.,1.),1.);
+}
+</script>
+<script>
+const cv=document.getElementById('c'),gl=cv.getContext('webgl',{preserveDrawingBuffer:true});
+function sh(t,s){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(x);return x}
+const pr=gl.createProgram();
+gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
+gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,document.getElementById('fs').text));
+gl.linkProgram(pr);gl.useProgram(pr);
+const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+const a=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+window.draw=(mode,T)=>{gl.uniform2f(gl.getUniformLocation(pr,'res'),960,540);gl.uniform1f(gl.getUniformLocation(pr,'T'),T);gl.uniform1i(gl.getUniformLocation(pr,'mode'),mode);gl.drawArrays(gl.TRIANGLES,0,3);};
+window.ready=true;
+</script></body></html>
